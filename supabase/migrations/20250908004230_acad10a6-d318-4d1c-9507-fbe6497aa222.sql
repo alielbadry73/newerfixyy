@@ -30,7 +30,7 @@ CREATE TABLE public.staff (
 );
 
 -- Create bookings table
-CREATE TABLE public.bookings (
+CREATE TABLE whapublic.bookings (
   id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
   customer_id UUID NOT NULL REFERENCES public.customers(id) ON DELETE CASCADE,
   staff_id UUID REFERENCES public.staff(id) ON DELETE SET NULL,

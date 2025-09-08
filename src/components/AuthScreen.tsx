@@ -167,14 +167,25 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
               // Determine user type by checking which table has the user
               let currentUserType: 'customer' | 'staff' = 'customer';
               try {
-                const { data: customerData, error: customerError } = await supabase
-                  .from('customers')
+                // Prefer an explicit staff match first
+                const { data: staffData, error: staffError } = await supabase
+                  .from('staff')
                   .select('id')
                   .eq('user_id', data.user.id)
                   .single();
-                if (customerError && customerError.code !== 'PGRST116') throw customerError;
-                currentUserType = customerData ? 'customer' : 'staff';
-              } catch (roleCheckError) {
+                if (staffData) {
+                  currentUserType = 'staff';
+                } else {
+                  if (staffError && staffError.code !== 'PGRST116') throw staffError;
+                  const { data: customerData, error: customerError } = await supabase
+                    .from('customers')
+                    .select('id')
+                    .eq('user_id', data.user.id)
+                    .single();
+                  if (customerError && customerError.code !== 'PGRST116') throw customerError;
+                  currentUserType = customerData ? 'customer' : 'staff';
+                }
+              } catch {
                 currentUserType = 'customer';
               }
               if (rememberPassword) {

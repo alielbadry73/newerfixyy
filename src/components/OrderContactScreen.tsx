@@ -38,6 +38,8 @@ const OrderContactScreen = ({ service, onBack, onConfirm }: OrderContactScreenPr
       if (data && data.length > 0) setStaff({ id: data[0].id, name: data[0].name, phone: data[0].phone });
     };
     fetchStaff();
+    // Try auto-detect location on page load
+    detectLocation();
   }, []);
 
   const detectLocation = () => {
@@ -48,7 +50,11 @@ const OrderContactScreen = ({ service, onBack, onConfirm }: OrderContactScreenPr
           setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
           setIsGettingLocation(false);
         },
-        () => setIsGettingLocation(false)
+        (err) => {
+          console.warn('Geolocation denied/error', err);
+          setIsGettingLocation(false);
+        },
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
       );
     } else {
       setIsGettingLocation(false);
@@ -77,14 +83,49 @@ const OrderContactScreen = ({ service, onBack, onConfirm }: OrderContactScreenPr
     window.location.href = `tel:${staff.phone}`;
   };
 
-  const confirmOrder = () => {
-    onConfirm({
-      service,
-      customerData: { name, phone, address, notes, location },
-      images,
-      agreedPrice,
-      staff
-    });
+  const confirmOrder = async () => {
+    try {
+      // Ensure user and customer id
+      const { data: userRes } = await supabase.auth.getUser();
+      const userId = userRes?.user?.id;
+      if (!userId) throw new Error('لم يتم العثور على المستخدم');
+      const { data: customerRow, error: customerErr } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('user_id', userId)
+        .single();
+      if (customerErr) throw customerErr;
+
+      // Insert booking
+      const { data: inserted, error: insertErr } = await supabase
+        .from('bookings')
+        .insert({
+          customer_id: customerRow.id,
+          staff_id: staff?.id || null,
+          service_name: service.name,
+          service_category: service.category,
+          customer_location_lat: location?.lat ?? null,
+          customer_location_lng: location?.lng ?? null,
+          address,
+          agreed_price: agreedPrice ? Number(agreedPrice) : null,
+          status: 'pending',
+          notes
+        })
+        .select('*')
+        .single();
+      if (insertErr) throw insertErr;
+
+      onConfirm({
+        booking: inserted,
+        service,
+        customerData: { name, phone, address, notes, location },
+        images,
+        agreedPrice,
+        staff
+      });
+    } catch (e) {
+      alert('تعذر إنشاء الحجز، حاول مرة أخرى');
+    }
   };
 
   return (
