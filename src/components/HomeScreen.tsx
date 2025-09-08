@@ -9,19 +9,15 @@ const HomeScreen = ({ onGetStarted }: HomeScreenProps) => {
   const [isLogoAnimated, setIsLogoAnimated] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLogoAnimated(true);
-    }, 500);
+    const timer = setTimeout(() => setIsLogoAnimated(true), 500);
     return () => clearTimeout(timer);
   }, []);
 
   return (
     <div className="min-h-screen bg-white flex items-center justify-center relative overflow-hidden">
-      {/* Background decorative elements */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--primary-glow)_0%,_transparent_50%)] opacity-20" />
       
       <div className="text-center space-y-8 px-6 arabic">
-        {/* Animated Logo */}
         <div className={`transition-all duration-1000 ${isLogoAnimated ? 'animate-bounce-in' : 'opacity-0 scale-75'}`}>
           <div className="relative mx-auto w-48 h-48 mb-6">
             <img 
@@ -32,7 +28,6 @@ const HomeScreen = ({ onGetStarted }: HomeScreenProps) => {
           </div>
         </div>
 
-        {/* CTA Button */}
         <div className={`transition-all duration-700 delay-700 ${isLogoAnimated ? 'animate-bounce-in' : 'opacity-0 scale-95'}`}>
           <Button 
             onClick={onGetStarted}
@@ -43,7 +38,6 @@ const HomeScreen = ({ onGetStarted }: HomeScreenProps) => {
           </Button>
         </div>
 
-        {/* Decorative elements */}
         <div className="absolute top-20 left-10 w-20 h-20 bg-primary/10 rounded-full blur-xl animate-pulse" />
         <div className="absolute bottom-20 right-10 w-32 h-32 bg-accent/10 rounded-full blur-xl animate-pulse delay-1000" />
       </div>

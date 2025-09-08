@@ -2,20 +2,22 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Phone, Lock, User, ArrowRight } from 'lucide-react';
+import { Phone, Lock, User, ArrowRight, Wrench, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/components/ui/use-toast';
 import { Session } from '@supabase/supabase-js';
 
 interface AuthScreenProps {
-  onAuthSuccess: (userType: 'customer', session: Session) => void;
+  onAuthSuccess: (userType: 'customer' | 'staff', session: Session) => void;
   onBack: () => void;
 }
 
 const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
   const [isSignUp, setIsSignUp] = useState(true);
+  const [userType, setUserType] = useState<'customer' | 'staff'>('customer');
   const [rememberPassword, setRememberPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
@@ -23,7 +25,8 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    password: ''
+    password: '',
+    serviceType: '' as '' | 'electricity' | 'plumbing'
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -74,6 +77,11 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
       newErrors.name = 'الاسم مطلوب';
     }
 
+    // Validate service type for staff
+    if (isSignUp && userType === 'staff' && !formData.serviceType) {
+      newErrors.serviceType = 'نوع الخدمة مطلوب';
+    }
+
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
@@ -87,6 +95,8 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
               data: {
                 phone: formData.phone,
                 name: formData.name,
+                role: userType,
+                service_type: userType === 'staff' ? formData.serviceType : null,
                 created_at: new Date().toISOString()
               }
             }
@@ -107,13 +117,18 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
 
           if (signUpData.user && session) {
             try {
+              const tableName = userType === 'customer' ? 'customers' : 'staff';
+              const payload: any = {
+                user_id: signUpData.user.id,
+                name: formData.name,
+                phone: formData.phone
+              };
+              if (tableName === 'staff') {
+                payload.service_type = formData.serviceType;
+              }
               const { error: profileError } = await supabase
-                .from('customers')
-                .insert({
-                  user_id: signUpData.user.id,
-                  name: formData.name,
-                  phone: formData.phone
-                });
+                .from(tableName)
+                .insert(payload);
               if (profileError) throw profileError;
 
               if (rememberPassword) {
@@ -128,7 +143,7 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
                 description: "مرحباً بك في فيكسي!"
               });
 
-              onAuthSuccess('customer', session);
+              onAuthSuccess(userType, session);
             } catch (profileError: any) {
               console.error('Profile creation error:', profileError);
               toast({
@@ -149,6 +164,19 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
             if (error) throw error;
 
             if (data.session) {
+              // Determine user type by checking which table has the user
+              let currentUserType: 'customer' | 'staff' = 'customer';
+              try {
+                const { data: customerData, error: customerError } = await supabase
+                  .from('customers')
+                  .select('id')
+                  .eq('user_id', data.user.id)
+                  .single();
+                if (customerError && customerError.code !== 'PGRST116') throw customerError;
+                currentUserType = customerData ? 'customer' : 'staff';
+              } catch (roleCheckError) {
+                currentUserType = 'customer';
+              }
               if (rememberPassword) {
                 localStorage.setItem('fixy_remember_password', JSON.stringify({
                   phone: formData.phone,
@@ -163,7 +191,7 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
                 description: "أهلاً بعودتك!"
               });
 
-              onAuthSuccess('customer', data.session);
+              onAuthSuccess(currentUserType, data.session);
             }
           } catch (signInError: any) {
             console.error('Sign in error:', signInError);
@@ -240,7 +268,6 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
                 </TabsTrigger>
               </TabsList>
 
-              {/* User Type Selection */}
               {isSignUp && (
                 <div className="mb-6">
                   <div className="grid grid-cols-2 gap-3">
@@ -266,6 +293,24 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
                 </div>
               )}
 
+              {/* Staff service type selection */}
+              {isSignUp && userType === 'staff' && (
+                <div className="space-y-2">
+                  <Select value={formData.serviceType} onValueChange={(v) => handleInputChange('serviceType', v)}>
+                    <SelectTrigger className="arabic text-right">
+                      <SelectValue placeholder="اختر نوع الخدمة" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="electricity" className="arabic">كهرباء</SelectItem>
+                      <SelectItem value="plumbing" className="arabic">سباكة</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {errors.serviceType && (
+                    <p className="text-sm text-destructive arabic">{errors.serviceType}</p>
+                  )}
+                </div>
+              )}
+
               <form onSubmit={handleSubmit} className="space-y-4">
                 {isSignUp && (
                   <div className="space-y-2">
@@ -287,23 +332,7 @@ const AuthScreen = ({ onAuthSuccess, onBack }: AuthScreenProps) => {
                   </div>
                 )}
 
-                {/* Service Type for Staff */}
-                {isSignUp && userType === 'staff' && (
-                  <div className="space-y-2">
-                    <Select value={formData.serviceType} onValueChange={(value) => handleInputChange('serviceType', value)}>
-                      <SelectTrigger className="arabic text-right">
-                        <SelectValue placeholder="اختر نوع الخدمة" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="electricity" className="arabic">كهرباء</SelectItem>
-                        <SelectItem value="plumbing" className="arabic">سباكة</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {errors.serviceType && (
-                      <p className="text-sm text-destructive arabic">{errors.serviceType}</p>
-                    )}
-                  </div>
-                )}
+                
 
                 <div className="space-y-2">
                   <div className="relative">

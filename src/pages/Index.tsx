@@ -5,10 +5,11 @@ import ServicesScreen from '@/components/ServicesScreen';
 import BookingScreen from '@/components/BookingScreen';
 import SuccessScreen from '@/components/SuccessScreen';
 import CustomerApp from '@/components/CustomerApp';
+import OrderContactScreen from '@/components/OrderContactScreen';
 import StaffApp from '@/components/StaffApp';
 import { Session } from '@supabase/supabase-js';
 
-type AppState = 'home' | 'auth' | 'services' | 'booking' | 'success' | 'customer_app';
+type AppState = 'home' | 'auth' | 'services' | 'booking' | 'contact' | 'success' | 'customer_app' | 'staff_app';
 
 interface Service {
   id: string;
@@ -22,19 +23,23 @@ interface Service {
 const Index = () => {
   const [currentScreen, setCurrentScreen] = useState<AppState>('home');
   const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [bookingData, setBookingData] = useState<any>(null);
+  const [role, setRole] = useState<'customer' | 'staff' | null>(null);
 
   const handleGetStarted = () => {
     setCurrentScreen('auth');
   };
 
-  const handleAuthSuccess = (_userType: 'customer', session: Session) => {
-    setCurrentScreen('customer_app');
+  const handleAuthSuccess = (userType: 'customer' | 'staff', newSession: Session) => {
+    setSession(newSession);
+    setRole(userType);
+    setCurrentScreen(userType === 'customer' ? 'customer_app' : 'staff_app');
   };
 
   const handleServiceSelect = (service: Service) => {
     setSelectedService(service);
-    setCurrentScreen('booking');
+    setCurrentScreen('contact');
   };
 
   const handleBookingSubmit = (data: any) => {
@@ -80,12 +85,15 @@ const Index = () => {
         />
       );
     
-    case 'booking':
+    case 'contact':
       return selectedService ? (
-        <BookingScreen 
+        <OrderContactScreen
           service={selectedService}
-          onBookingSubmit={handleBookingSubmit}
           onBack={handleBackToServices}
+          onConfirm={(payload) => {
+            setBookingData(payload);
+            setCurrentScreen('success');
+          }}
         />
       ) : null;
     
@@ -98,7 +106,19 @@ const Index = () => {
       ) : null;
     
     case 'customer_app':
-      return <CustomerApp session={{} as Session} />;
+      return session && role === 'customer' ? (
+        <CustomerApp 
+          session={session} 
+          onServiceSelect={(service) => {
+            setSelectedService(service);
+            setCurrentScreen('contact');
+          }}
+        />
+      ) : (
+        <HomeScreen onGetStarted={handleGetStarted} />
+      );
+    case 'staff_app':
+      return session && role === 'staff' ? <StaffApp session={session} /> : <HomeScreen onGetStarted={handleGetStarted} />;
     
     
     

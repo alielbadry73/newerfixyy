@@ -4,7 +4,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { MapPin, User, Phone, MessageSquare, ArrowRight, Navigation } from 'lucide-react';
+import { MapPin, User, Phone, MessageSquare, ArrowRight, Navigation, Camera, Image, PhoneCall, MessageCircle } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Service {
   id: string;
@@ -31,6 +32,9 @@ const BookingScreen = ({ service, onBookingSubmit, onBack }: BookingScreenProps)
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isGettingLocation, setIsGettingLocation] = useState(false);
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+  const [agreedPrice, setAgreedPrice] = useState<string>('');
+  const [assignedStaff, setAssignedStaff] = useState<{ id: string; name: string; phone: string } | null>(null);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -39,6 +43,17 @@ const BookingScreen = ({ service, onBookingSubmit, onBack }: BookingScreenProps)
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
   };
+
+  // Pick first available staff as a placeholder assignment
+  const fetchAnyStaff = async () => {
+    const { data } = await supabase.from('staff').select('id,name,phone').limit(1);
+    if (data && data.length > 0) setAssignedStaff({ id: data[0].id, name: data[0].name, phone: data[0].phone });
+  };
+
+  if (!assignedStaff) {
+    // fire and forget; component mounts quickly
+    fetchAnyStaff();
+  }
 
   const getCurrentLocation = () => {
     setIsGettingLocation(true);
@@ -96,9 +111,33 @@ const BookingScreen = ({ service, onBookingSubmit, onBack }: BookingScreenProps)
       onBookingSubmit({
         service,
         customerData: formData,
-        bookingTime: new Date().toISOString()
+        bookingTime: new Date().toISOString(),
+        images: selectedImages,
+        agreedPrice,
+        staff: assignedStaff
       });
     }
+  };
+
+  const handleImageSelect = async (files: FileList | null) => {
+    if (!files) return;
+    const previews: string[] = [];
+    for (const file of Array.from(files)) {
+      previews.push(URL.createObjectURL(file));
+    }
+    setSelectedImages(prev => [...prev, ...previews]);
+  };
+
+  const openWhatsApp = () => {
+    if (!assignedStaff?.phone) return;
+    const phone = assignedStaff.phone.replace(/^0/, '2'); // simple local->intl for EG if needed
+    const msg = encodeURIComponent(`مرحباً، أحتاج خدمة: ${service.name}`);
+    window.open(`https://wa.me/${phone}?text=${msg}`, '_blank');
+  };
+
+  const callStaff = () => {
+    if (!assignedStaff?.phone) return;
+    window.location.href = `tel:${assignedStaff.phone}`;
   };
 
   return (
@@ -138,9 +177,19 @@ const BookingScreen = ({ service, onBookingSubmit, onBack }: BookingScreenProps)
                   </Badge>
                 </div>
                 
-                <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                  <span>المدة المتوقعة: {service.duration}</span>
-                </div>
+                {assignedStaff && (
+                  <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+                    <span className="arabic">الفني المحتمل: {assignedStaff.name}</span>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={openWhatsApp}>
+                        <MessageCircle className="h-4 w-4" />
+                      </Button>
+                      <Button type="button" variant="outline" size="sm" onClick={callStaff}>
+                        <PhoneCall className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -242,6 +291,41 @@ const BookingScreen = ({ service, onBookingSubmit, onBack }: BookingScreenProps)
                       rows={2}
                     />
                   </div>
+                </div>
+
+                {/* In-app chat images (simple attachments) */}
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer text-sm">
+                      <Camera className="h-4 w-4" />
+                      التقاط صورة
+                      <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => handleImageSelect(e.target.files)} />
+                    </label>
+                    <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer text-sm">
+                      <Image className="h-4 w-4" />
+                      من المعرض
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleImageSelect(e.target.files)} />
+                    </label>
+                  </div>
+                  {selectedImages.length > 0 && (
+                    <div className="grid grid-cols-4 gap-2">
+                      {selectedImages.map((src, idx) => (
+                        <img key={idx} src={src} alt="preview" className="w-full h-16 object-cover rounded" />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Agreed price */}
+                <div className="space-y-2">
+                  <Input
+                    type="number"
+                    placeholder="السعر المتفق عليه (اختياري)"
+                    value={agreedPrice}
+                    onChange={(e) => setAgreedPrice(e.target.value)}
+                    className="arabic text-right"
+                    dir="rtl"
+                  />
                 </div>
 
                 {/* Submit Button */}

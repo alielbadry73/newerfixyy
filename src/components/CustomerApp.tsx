@@ -7,23 +7,24 @@ import { Session } from '@supabase/supabase-js';
 
 interface CustomerAppProps {
   session: Session;
+  onServiceSelect: (service: any) => void;
 }
 
 type CustomerScreen = 'services' | 'todos' | 'profile';
 
-const CustomerApp = ({ session }: CustomerAppProps) => {
+const CustomerApp = ({ session, onServiceSelect }: CustomerAppProps) => {
   const [currentScreen, setCurrentScreen] = useState<CustomerScreen>('services');
 
   const renderScreen = () => {
     switch (currentScreen) {
       case 'services':
-        return <ServicesScreen onServiceSelect={() => {}} onBack={() => {}} />;
+        return <ServicesScreen onServiceSelect={onServiceSelect} onBack={() => {}} />;
       case 'todos':
         return <CustomerTodos session={session} />;
       case 'profile':
         return <CustomerProfile session={session} />;
       default:
-        return <ServicesScreen onServiceSelect={() => {}} onBack={() => {}} />;
+        return <ServicesScreen onServiceSelect={onServiceSelect} onBack={() => {}} />;
     }
   };
 

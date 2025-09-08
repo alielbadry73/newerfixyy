@@ -12,11 +12,10 @@ interface SuccessScreenProps {
 const SuccessScreen = ({ bookingData, onNewBooking }: SuccessScreenProps) => {
   const [isAnimated, setIsAnimated] = useState(false);
   
-  // Mock technician data - in real app this would come from backend
-  const technicianData = {
-    name: 'أحمد محمد',
-    id: 'TEC-001',
-    phone: '01234567890',
+  const technicianData = bookingData?.staff || {
+    name: 'فني متاح',
+    id: 'TEC-XXX',
+    phone: '01000000000',
     estimatedTime: '15-25 دقيقة',
     rating: 4.8
   };
@@ -112,6 +111,18 @@ const SuccessScreen = ({ bookingData, onNewBooking }: SuccessScreenProps) => {
             </div>
           </CardContent>
         </Card>
+
+        {/* Map Directions (simple embed to Google Maps between two points if available) */}
+        {bookingData?.customerData?.location && (
+          <div className={`transition-all duration-700 delay-600 ${isAnimated ? 'animate-fade-in' : 'opacity-0'}`}>
+            <iframe
+              title="directions"
+              className="w-full h-48 rounded-lg border"
+              loading="lazy"
+              src={`https://www.google.com/maps?q=${bookingData.customerData.location.lat},${bookingData.customerData.location.lng}&output=embed`}
+            />
+          </div>
+        )}
 
         {/* Action Buttons */}
         <div className={`space-y-3 transition-all duration-700 delay-700 ${isAnimated ? 'animate-fade-in' : 'opacity-0'}`}>
